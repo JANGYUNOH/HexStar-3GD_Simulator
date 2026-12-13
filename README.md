@@ -1,4 +1,5 @@
 # HexStar-3GD
+<img width="1904" height="895" alt="image" src="https://github.com/user-attachments/assets/b770754e-93f0-49ea-ba66-d60213938d51" />
 
 **HexStar-3GD (Hexagonal Star, 3-way Gimbal Differential) Tri-Suspension
 Rover**는 6각형 차체와 120° 간격으로 배치된 3개의 독립 조향 암, 중앙
