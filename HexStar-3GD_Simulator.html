@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>HexStar-3GD Symmetric 3-Wheel Rover Simulator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#c9d1d9;overflow-x:hidden}
+#cv{width:100%;height:52vh;min-height:340px;position:relative;cursor:grab}
+#cv:active{cursor:grabbing}
+#info{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(22,27,34,.92);padding:5px 16px;border-radius:16px;font-size:12px;color:#58a6ff;pointer-events:none;white-space:nowrap}
+.P{background:#161b22;border-top:1px solid #21262d;padding:10px 14px;max-height:48vh;overflow-y:auto}
+.G{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#58a6ff;margin:8px 0 3px;padding-bottom:3px;border-bottom:1px solid #21262d}
+.R{display:flex;align-items:center;gap:6px;margin:2px 0;font-size:12px;color:#8b949e}
+.R label{min-width:78px;font-size:11px}.R input[type=range]{flex:1;accent-color:#58a6ff;height:14px}
+.R .V{min-width:42px;text-align:right;font-weight:600;color:#c9d1d9;font-size:12px}
+.MG{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}
+.MC{background:#0d1117;border-radius:6px;padding:5px 6px;text-align:center;border:1px solid #21262d}
+.MC .L{font-size:9px;color:#8b949e;text-transform:uppercase}.MC .VL{font-size:14px;font-weight:700;margin-top:1px}
+.VL.ok{color:#3fb950}.VL.wn{color:#d29922}.VL.dn{color:#f85149}
+.BG{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.BG button{padding:3px 10px;border:1px solid #30363d;background:#161b22;color:#8b949e;border-radius:5px;font-size:11px;cursor:pointer}
+.BG button:hover,.BG button.a{background:#58a6ff;color:#0d1117;border-color:#58a6ff}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.col{background:#0d1117;border-radius:8px;padding:8px;border:1px solid #21262d}
+.col h4{font-size:11px;text-align:center;margin-bottom:4px}
+.col h4 span{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+</style></head><body>
+<div id="cv"><div id="info">HexStar-3GD: drag to rotate, scroll to zoom</div></div>
+<div class="P">
+<div class="G">terrain height (mm)</div>
+<div class="cols">
+<div class="col"><h4><span style="background:#f0997b"></span>Arm A</h4>
+<div class="R"><label>height</label><input type="range" id="hA" min="-80" max="80" value="0" step="1" oninput="U()"><span class="V" id="vA">0</span></div>
+<div class="R"><label>steer</label><input type="range" id="sA" min="-45" max="45" value="0" step="1" oninput="U()"><span class="V" id="vsA">0</span></div></div>
+<div class="col"><h4><span style="background:#5dcaa5"></span>Arm B</h4>
+<div class="R"><label>height</label><input type="range" id="hB" min="-80" max="80" value="0" step="1" oninput="U()"><span class="V" id="vB">0</span></div>
+<div class="R"><label>steer</label><input type="range" id="sB" min="-45" max="45" value="0" step="1" oninput="U()"><span class="V" id="vsB">0</span></div></div>
+<div class="col"><h4><span style="background:#85b7eb"></span>Arm C</h4>
+<div class="R"><label>height</label><input type="range" id="hC" min="-80" max="80" value="0" step="1" oninput="U()"><span class="V" id="vC">0</span></div>
+<div class="R"><label>steer</label><input type="range" id="sC" min="-45" max="45" value="0" step="1" oninput="U()"><span class="V" id="vsC">0</span></div></div>
+</div>
+<div class="G">design parameters</div>
+<div class="R"><label>arm length</label><input type="range" id="pArm" min="150" max="300" value="200" step="5" oninput="U()"><span class="V" id="vpArm">200</span></div>
+<div class="R"><label>hex radius</label><input type="range" id="pHex" min="50" max="120" value="75" step="5" oninput="U()"><span class="V" id="vpHex">75</span></div>
+<div class="R"><label>gimbal stiff</label><input type="range" id="pGim" min="10" max="90" value="50" step="1" oninput="U()"><span class="V" id="vpGim">50</span></div>
+<div class="G">steering presets</div>
+<div class="BG">
+<button onclick="SP('straight')">Straight</button>
+<button onclick="SP('left')">Turn left</button>
+<button onclick="SP('right')">Turn right</button>
+<button onclick="SP('spin')">Point turn</button>
+<button onclick="SP('crab')">Crab walk</button>
+<button onclick="SP('pivot')">Pivot A</button>
+</div>
+<div class="G">terrain presets</div>
+<div class="BG">
+<button onclick="TP([0,0,0])">Flat</button>
+<button onclick="TP([60,0,0])">A obstacle</button>
+<button onclick="TP([0,60,0])">B obstacle</button>
+<button onclick="TP([40,-40,0])">Tilt A-B</button>
+<button onclick="TP([50,50,-30])">Ridge</button>
+<button onclick="TP([60,-40,50])">Extreme</button>
+</div>
+<div class="G">real-time metrics</div>
+<div class="MG">
+<div class="MC"><div class="L">pitch</div><div class="VL" id="mp">0.0</div></div>
+<div class="MC"><div class="L">roll</div><div class="VL" id="mr">0.0</div></div>
+<div class="MC"><div class="L">gimbal tilt</div><div class="VL" id="mg">0.0</div></div>
+<div class="MC"><div class="L">chassis z</div><div class="VL" id="mz">0.0</div></div>
+<div class="MC"><div class="L">load A</div><div class="VL" id="mlA">33%</div></div>
+<div class="MC"><div class="L">load B</div><div class="VL" id="mlB">33%</div></div>
+<div class="MC"><div class="L">load C</div><div class="VL" id="mlC">33%</div></div>
+<div class="MC"><div class="L">turn R</div><div class="VL" id="mtr">--</div></div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+var S,C,R,wr=.065,PI=Math.PI,D2R=PI/180;
+var hex,gimbal,arms=[],wheels=[],steers=[],forks=[],springs=[],diffBars=[];
+
+function I(){
+  var el=document.getElementById('cv');
+  S=new THREE.Scene();S.background=new THREE.Color(0x0d1117);
+  C=new THREE.PerspectiveCamera(50,el.clientWidth/el.clientHeight,.01,20);
+  R=new THREE.WebGLRenderer({antialias:true});R.setSize(el.clientWidth,el.clientHeight);
+  R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;
+  el.appendChild(R.domElement);
+  S.add(new THREE.AmbientLight(0x8b949e,.45));
+  var d1=new THREE.DirectionalLight(0xffffff,.7);d1.position.set(2,3,1.5);d1.castShadow=true;S.add(d1);
+  S.add(new THREE.DirectionalLight(0x58a6ff,.25).translateX(-2).translateY(2).translateZ(-1));
+  S.add(new THREE.GridHelper(3,30,0x21262d,0x161b22));
+
+  var mHex=new THREE.MeshStandardMaterial({color:0x30363d,metalness:.6,roughness:.3});
+  var mArm=new THREE.MeshStandardMaterial({color:0x4cc9f0,metalness:.5,roughness:.4,emissive:0x4cc9f0,emissiveIntensity:.08});
+  var mDiff=new THREE.MeshStandardMaterial({color:0xf85149,metalness:.6,roughness:.3,emissive:0xf85149,emissiveIntensity:.12});
+  var mWheel=new THREE.MeshStandardMaterial({color:0x6e7681,metalness:.3,roughness:.6});
+  var mSteer=new THREE.MeshStandardMaterial({color:0xd29922,metalness:.5,roughness:.4,emissive:0xd29922,emissiveIntensity:.1});
+  var mFork=new THREE.MeshStandardMaterial({color:0x3fb950,metalness:.5,roughness:.4,emissive:0x3fb950,emissiveIntensity:.08});
+  var mSpring=new THREE.MeshStandardMaterial({color:0xffd166,metalness:.4,roughness:.5});
+  var armColors=[
+    new THREE.MeshStandardMaterial({color:0xf0997b,metalness:.5,roughness:.4,emissive:0xf0997b,emissiveIntensity:.08}),
+    new THREE.MeshStandardMaterial({color:0x5dcaa5,metalness:.5,roughness:.4,emissive:0x5dcaa5,emissiveIntensity:.08}),
+    new THREE.MeshStandardMaterial({color:0x85b7eb,metalness:.5,roughness:.4,emissive:0x85b7eb,emissiveIntensity:.08})
+  ];
+
+  var hexShape=new THREE.Shape();
+  for(var i=0;i<6;i++){var a=i*PI/3-PI/6;var r=.075;
+    i===0?hexShape.moveTo(Math.cos(a)*r,Math.sin(a)*r):hexShape.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
+  hexShape.closePath();
+  var hexGeo=new THREE.ExtrudeGeometry(hexShape,{depth:.035,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelSegments:2});
+  hex=new THREE.Mesh(hexGeo,mHex);hex.rotation.x=-PI/2;hex.castShadow=true;S.add(hex);
+
+  gimbal=new THREE.Mesh(new THREE.SphereGeometry(.018,16,16),mDiff);S.add(gimbal);
+
+  var wg=new THREE.CylinderGeometry(wr,wr,.025,20);
+  var ag=new THREE.CylinderGeometry(.006,.006,1,6);
+  var fg=new THREE.CylinderGeometry(.004,.004,1,6);
+  var sg=new THREE.TorusGeometry(.008,.002,6,5,PI*3);
+  var dbg=new THREE.CylinderGeometry(.005,.005,1,6);
+
+  for(var i=0;i<3;i++){
+    var arm=new THREE.Mesh(ag,armColors[i]);arm.castShadow=true;S.add(arm);arms.push(arm);
+    var w=new THREE.Mesh(wg,mWheel);w.castShadow=true;S.add(w);
+    for(var gi=0;gi<8;gi++){var gr=new THREE.Mesh(new THREE.BoxGeometry(.006,.009,.027),mWheel);
+      var ga=gi/8*PI*2;gr.position.set(Math.cos(ga)*wr,Math.sin(ga)*wr,0);gr.rotation.z=ga;w.add(gr)}
+    wheels.push(w);
+    var steerInd=new THREE.Mesh(new THREE.ConeGeometry(.012,.04,4),mSteer);S.add(steerInd);steers.push(steerInd);
+    var f1=new THREE.Mesh(fg,mFork);S.add(f1);var f2=new THREE.Mesh(fg,mFork);S.add(f2);forks.push([f1,f2]);
+    var sp=new THREE.Mesh(sg,mSpring);S.add(sp);springs.push(sp);
+    var db=new THREE.Mesh(dbg,mDiff);S.add(db);diffBars.push(db);
+  }
+  orbit(el);U();anim();
+  new ResizeObserver(function(){C.aspect=el.clientWidth/el.clientHeight;C.updateProjectionMatrix();R.setSize(el.clientWidth,el.clientHeight)}).observe(el);
+}
+
+function orbit(el){
+  var dr=false,px=0,py=0,th=.5,ph=.5,rd=2.2;
+  var tg=new THREE.Vector3(0,.1,0);
+  function uc(){C.position.set(tg.x+rd*Math.sin(ph)*Math.cos(th),tg.y+rd*Math.cos(ph),tg.z+rd*Math.sin(ph)*Math.sin(th));C.lookAt(tg)}
+  uc();
+  el.addEventListener('pointerdown',function(e){dr=true;px=e.clientX;py=e.clientY});
+  window.addEventListener('pointerup',function(){dr=false});
+  window.addEventListener('pointermove',function(e){if(!dr)return;th+=(e.clientX-px)*.008;ph=Math.max(.15,Math.min(1.4,ph-(e.clientY-py)*.008));px=e.clientX;py=e.clientY;uc()});
+  el.addEventListener('wheel',function(e){e.preventDefault();rd=Math.max(.6,Math.min(5,rd+e.deltaY*.002));uc()},{passive:false});
+}
+
+function lnk(o,a,b){var m=new THREE.Vector3().addVectors(a,b).multiplyScalar(.5);o.position.copy(m);
+  var d=new THREE.Vector3().subVectors(b,a);var l=d.length();o.scale.y=l;
+  if(l>.0001)o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize())}
+
+function U(){
+  var hA=+document.getElementById('hA').value,hB=+document.getElementById('hB').value,hC=+document.getElementById('hC').value;
+  var sA=+document.getElementById('sA').value,sB=+document.getElementById('sB').value,sC=+document.getElementById('sC').value;
+  var armL=+document.getElementById('pArm').value,hexR=+document.getElementById('pHex').value,gimS=+document.getElementById('pGim').value/100;
+  document.getElementById('vA').textContent=hA;document.getElementById('vB').textContent=hB;document.getElementById('vC').textContent=hC;
+  document.getElementById('vsA').textContent=sA+'\u00B0';document.getElementById('vsB').textContent=sB+'\u00B0';document.getElementById('vsC').textContent=sC+'\u00B0';
+  document.getElementById('vpArm').textContent=armL;document.getElementById('vpHex').textContent=hexR;document.getElementById('vpGim').textContent=Math.round(gimS*100)+'%';
+
+  var sc=.001;var hArr=[hA,hB,hC];var sArr=[sA,sB,sC];
+  var angles120=[90*D2R,210*D2R,330*D2R];
+  var hxR=hexR*sc;var aL=armL*sc;
+
+  var avgH=(hA+hB+hC)/3*sc;
+  var gimbalY=wr+avgH+.12;
+  var chassisY=gimbalY+.025;
+
+  gimbal.position.set(0,gimbalY,0);
+  hex.position.set(0,chassisY,0);
+
+  var pitchNum=(hA-((hB+hC)/2))*sc;
+  var rollNum=(hB-hC)*sc*0.866;
+  var pitchA=Math.atan2(pitchNum*gimS,aL)*0.5;
+  var rollA=Math.atan2(rollNum*gimS,aL)*0.5;
+  hex.rotation.set(0,0,0);hex.rotation.x=-PI/2;
+  hex.rotateOnWorldAxis(new THREE.Vector3(1,0,0),rollA);
+  hex.rotateOnWorldAxis(new THREE.Vector3(0,0,1),pitchA);
+
+  for(var i=0;i<3;i++){
+    var ang=angles120[i];
+    var wx=Math.cos(ang)*(hxR+aL);
+    var wz=Math.sin(ang)*(hxR+aL);
+    var wy=wr+hArr[i]*sc;
+
+    wheels[i].position.set(wx,wy,wz);
+    wheels[i].rotation.set(PI/2,0,0);
+    wheels[i].rotateOnWorldAxis(new THREE.Vector3(0,1,0),ang+PI/2+sArr[i]*D2R);
+
+    steers[i].position.set(wx,wy+wr+.025,wz);
+    steers[i].rotation.set(0,0,0);
+    steers[i].rotation.y=ang+sArr[i]*D2R;
+
+    var armTopX=Math.cos(ang)*hxR;
+    var armTopZ=Math.sin(ang)*hxR;
+    var armTopY=gimbalY+(hArr[i]*sc-avgH)*0.35;
+    var armTop=new THREE.Vector3(armTopX,armTopY,armTopZ);
+    var wheelPos=new THREE.Vector3(wx,wy+wr*.3,wz);
+    lnk(arms[i],armTop,wheelPos);
+
+    var fOff=.01;
+    var ft1=new THREE.Vector3(armTopX+Math.cos(ang+.15)*fOff,armTopY-.005,armTopZ+Math.sin(ang+.15)*fOff);
+    var fb1=new THREE.Vector3(wx+Math.cos(ang+.15)*fOff,wy+wr+.005,wz+Math.sin(ang+.15)*fOff);
+    lnk(forks[i][0],ft1,fb1);
+    var ft2=new THREE.Vector3(armTopX+Math.cos(ang-.15)*fOff,armTopY-.005,armTopZ+Math.sin(ang-.15)*fOff);
+    var fb2=new THREE.Vector3(wx+Math.cos(ang-.15)*fOff,wy+wr+.005,wz+Math.sin(ang-.15)*fOff);
+    lnk(forks[i][1],ft2,fb2);
+
+    springs[i].position.set((armTopX+wx)/2,(armTopY+wy+wr)/2,(armTopZ+wz)/2);
+
+    var gPos=gimbal.position.clone();
+    lnk(diffBars[i],gPos,armTop);
+  }
+
+  var pitchDeg=pitchA*180/PI;
+  var rollDeg=rollA*180/PI;
+  var gimTilt=Math.sqrt(pitchDeg*pitchDeg+rollDeg*rollDeg);
+
+  var lA=33-hA*.15+(hB+hC)*.075;
+  var lB=33-hB*.15+(hA+hC)*.075;
+  var lC=33-hC*.15+(hA+hB)*.075;
+  lA=Math.max(10,Math.min(56,lA));lB=Math.max(10,Math.min(56,lB));lC=Math.max(10,Math.min(56,lC));
+  var tot=lA+lB+lC;lA=Math.round(lA/tot*100);lB=Math.round(lB/tot*100);lC=100-lA-lB;
+
+  var turnR='--';
+  if(Math.abs(sA)+Math.abs(sB)+Math.abs(sC)>5){
+    var avgSteer=(Math.abs(sA)+Math.abs(sB)+Math.abs(sC))/3;
+    if(avgSteer>2){var tr=Math.round((armL+hexR)/Math.tan(avgSteer*D2R));turnR=tr+'mm'}
+  }
+
+  function sm(id,v,t1,t2){var e=document.getElementById(id);e.textContent=v;
+    if(t1!==undefined){var n=Math.abs(parseFloat(v));e.className='VL'+(n<=t1?' ok':n<=t2?' wn':' dn')}}
+  sm('mp',pitchDeg.toFixed(1)+'\u00B0',5,10);
+  sm('mr',rollDeg.toFixed(1)+'\u00B0',5,10);
+  sm('mg',gimTilt.toFixed(1)+'\u00B0',7,14);
+  sm('mz',(avgH*1000).toFixed(0)+'mm');
+  sm('mlA',lA+'%',40,50);sm('mlB',lB+'%',40,50);sm('mlC',lC+'%',40,50);
+  document.getElementById('mtr').textContent=turnR;
+
+  var inf=document.getElementById('info');
+  if(Math.abs(hA)<5&&Math.abs(hB)<5&&Math.abs(hC)<5)inf.textContent='flat ground - 3-way gimbal neutral';
+  else if(gimTilt<3)inf.textContent='mild terrain - gimbal absorbing '+gimTilt.toFixed(1)+'\u00B0';
+  else if(gimTilt<8)inf.textContent='moderate terrain - gimbal active at '+gimTilt.toFixed(1)+'\u00B0';
+  else inf.textContent='extreme terrain - gimbal at '+gimTilt.toFixed(1)+'\u00B0 (torsion bars engaged)';
+}
+
+function SP(m){
+  var v={straight:[0,0,0],left:[-25,15,15],right:[25,-15,-15],spin:[30,30,30],crab:[30,30,30],pivot:[0,25,-25]};
+  if(m==='spin'){v.spin=[30,30,30];document.getElementById('sA').value=30;document.getElementById('sB').value=30;document.getElementById('sC').value=30;}
+  else if(m==='crab'){document.getElementById('sA').value=20;document.getElementById('sB').value=20;document.getElementById('sC').value=20;}
+  else{var s=v[m]||[0,0,0];document.getElementById('sA').value=s[0];document.getElementById('sB').value=s[1];document.getElementById('sC').value=s[2];}
+  U();
+}
+function TP(h){document.getElementById('hA').value=h[0];document.getElementById('hB').value=h[1];document.getElementById('hC').value=h[2];U()}
+
+function anim(){requestAnimationFrame(anim);R.render(S,C)}
+I();
+</script></body></html>
